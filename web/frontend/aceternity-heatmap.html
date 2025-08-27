@@ -1,0 +1,169 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌍 Blockchain Heatmap</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; background: #000; overflow: hidden; }
+        .dot { 
+            position: absolute; 
+            border-radius: 50%; 
+            animation: pulse 2s infinite;
+        }
+        .normal { background: rgba(59, 130, 246, 0.8); }
+        .suspicious { background: rgba(251, 146, 60, 0.8); }
+        .vpn { background: rgba(239, 68, 68, 0.8); }
+        .whale { background: rgba(168, 85, 247, 0.8); }
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(1.5); opacity: 0.7; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+    </style>
+</head>
+<body class="bg-black">
+    <div class="relative w-full h-screen overflow-hidden">
+        <!-- World Map SVG -->
+        <svg class="w-full h-full" viewBox="0 0 1000 500" xmlns="http://www.w3.org/2000/svg">
+            <!-- World Map Path -->
+            <path d="M158 206c-1 3-3 4-5 3-3-1-4-4-3-6 1-3 3-4 5-3 3 1 4 4 3 6zm-6-3c-1 1-2 2-1 3 0 1 1 1 2 0 1-1 2-2 1-3 0-1-1-1-2 0z" fill="#1f2937" stroke="#374151" stroke-width="0.5"/>
+            <!-- Simplified world continents -->
+            <g fill="#1f2937" stroke="#374151" stroke-width="0.5">
+                <!-- North America -->
+                <path d="M100 100 L200 80 L250 120 L280 180 L200 200 L120 150 Z"/>
+                <!-- South America -->
+                <path d="M200 250 L280 240 L300 350 L250 380 L180 350 Z"/>
+                <!-- Europe -->
+                <path d="M450 100 L520 90 L540 140 L480 160 L430 130 Z"/>
+                <!-- Africa -->
+                <path d="M450 180 L550 170 L580 320 L480 350 L420 280 Z"/>
+                <!-- Asia -->
+                <path d="M550 80 L750 100 L800 180 L650 200 L520 160 Z"/>
+                <!-- Australia -->
+                <path d="M700 320 L800 310 L820 360 L750 370 L680 350 Z"/>
+            </g>
+        </svg>
+
+        <!-- Transaction Dots Overlay -->
+        <div id="transaction-dots" class="absolute inset-0"></div>
+
+        <!-- Minimal Stats -->
+        <div class="absolute top-4 left-4 bg-black/80 p-4 rounded border border-green-500/30">
+            <div class="text-green-400 font-mono">
+                <div>VPN: <span id="vpn-count">0</span></div>
+                <div>Suspicious: <span id="suspicious-count">0</span></div>
+                <div>Whales: <span id="whale-count">0</span></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class BlockchainHeatmap {
+            constructor() {
+                this.stats = { vpn: 0, suspicious: 0, whale: 0 };
+                this.locations = {
+                    'Mumbai': { x: 72, y: 60 },
+                    'New York': { x: 25, y: 40 },
+                    'London': { x: 50, y: 35 },
+                    'Singapore': { x: 75, y: 65 },
+                    'Dubai': { x: 60, y: 55 },
+                    'Tokyo': { x: 85, y: 45 },
+                    'Moscow': { x: 65, y: 30 },
+                    'Beijing': { x: 80, y: 40 }
+                };
+                
+                this.connectWebSocket();
+                this.startSimulation();
+            }
+
+            connectWebSocket() {
+                try {
+                    const ws = new WebSocket('ws://localhost:8085/ws');
+                    ws.onmessage = (event) => {
+                        const message = JSON.parse(event.data);
+                        if (message.type === 'transaction') {
+                            this.addTransactionDot(message.data);
+                        }
+                    };
+                    ws.onerror = () => this.startSimulation();
+                } catch (e) {
+                    this.startSimulation();
+                }
+            }
+
+            startSimulation() {
+                setInterval(() => {
+                    const tx = {
+                        city: this.getRandomCity(),
+                        usd: Math.random() * 2000000,
+                        is_vpn: Math.random() < 0.2
+                    };
+                    this.addTransactionDot(tx);
+                }, 800);
+            }
+
+            addTransactionDot(tx) {
+                const location = this.locations[tx.city] || this.locations['Mumbai'];
+                const container = document.getElementById('transaction-dots');
+                
+                const dot = document.createElement('div');
+                dot.className = 'dot';
+                
+                // Determine type and size
+                let type = 'normal';
+                let size = 8;
+                
+                if (tx.is_vpn) {
+                    type = 'vpn';
+                    size = 12;
+                    this.stats.vpn++;
+                }
+                
+                if (tx.usd > 1000000) {
+                    type = 'whale';
+                    size = 16;
+                    this.stats.whale++;
+                }
+                
+                if (tx.usd > 500000 && tx.usd < 1000000) {
+                    type = 'suspicious';
+                    size = 10;
+                    this.stats.suspicious++;
+                }
+                
+                dot.classList.add(type);
+                dot.style.width = size + 'px';
+                dot.style.height = size + 'px';
+                dot.style.left = location.x + '%';
+                dot.style.top = location.y + '%';
+                
+                container.appendChild(dot);
+                
+                // Remove after animation
+                setTimeout(() => {
+                    if (dot.parentNode) {
+                        dot.parentNode.removeChild(dot);
+                    }
+                }, 4000);
+                
+                this.updateStats();
+            }
+
+            updateStats() {
+                document.getElementById('vpn-count').textContent = this.stats.vpn;
+                document.getElementById('suspicious-count').textContent = this.stats.suspicious;
+                document.getElementById('whale-count').textContent = this.stats.whale;
+            }
+
+            getRandomCity() {
+                const cities = Object.keys(this.locations);
+                return cities[Math.floor(Math.random() * cities.length)];
+            }
+        }
+
+        new BlockchainHeatmap();
+    </script>
+</body>
+</html>

@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Blockchain Intelligence Dashboard</title>
+    <script src="https://unpkg.com/cytoscape@3.26.0/dist/cytoscape.min.js"></script>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <style>
+        body { margin: 0; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; background: #0a0a0a; color: #fff; }
+        .dashboard { display: grid; grid-template-columns: 1fr 400px; height: 100vh; }
+        .main-panel { display: flex; flex-direction: column; }
+        .sidebar { background: #1a1a1a; border-left: 1px solid #333; overflow-y: auto; }
+        .header { background: #111; padding: 20px; border-bottom: 1px solid #333; }
+        .graph-container { flex: 1; position: relative; background: #0f0f0f; }
+        #cy { width: 100%; height: 100%; }
+        .stats { padding: 20px; }
+        .stat-item { margin: 10px 0; padding: 10px; background: #222; border-radius: 5px; }
+        .alerts { padding: 20px; }
+        .alert { margin: 10px 0; padding: 15px; border-radius: 5px; border-left: 4px solid; }
+        .alert.critical { border-color: #ff4444; background: rgba(255, 68, 68, 0.1); }
+        .alert.high { border-color: #ff8800; background: rgba(255, 136, 0, 0.1); }
+        .alert.medium { border-color: #ffaa00; background: rgba(255, 170, 0, 0.1); }
+        .alert.low { border-color: #00aa00; background: rgba(0, 170, 0, 0.1); }
+        .connection-status { position: absolute; top: 10px; right: 10px; padding: 5px 10px; border-radius: 3px; }
+        .connected { background: #00aa00; }
+        .disconnected { background: #aa0000; }
+        .tx-feed { max-height: 300px; overflow-y: auto; }
+        .tx-item { padding: 8px; margin: 5px 0; background: #222; border-radius: 3px; font-size: 12px; }
+        .whale-tx { border-left: 3px solid #ff4444; }
+        .normal-tx { border-left: 3px solid #00aa00; }
+    </style>
+</head>
+<body>
+    <div class="dashboard">
+        <div class="main-panel">
+            <div class="header">
+                <h1>🔍 Blockchain Intelligence Dashboard</h1>
+                <div class="connection-status" id="status">Connecting...</div>
+            </div>
+            <div class="graph-container">
+                <div id="cy"></div>
+            </div>
+        </div>
+        
+        <div class="sidebar">
+            <div class="stats">
+                <h3>📊 Live Stats</h3>
+                <div class="stat-item">
+                    <strong>Transactions/min:</strong> <span id="tx-rate">0</span>
+                </div>
+                <div class="stat-item">
+                    <strong>Active Wallets:</strong> <span id="wallet-count">0</span>
+                </div>
+                <div class="stat-item">
+                    <strong>Total Volume:</strong> $<span id="total-volume">0</span>
+                </div>
+                <div class="stat-item">
+                    <strong>Alerts Today:</strong> <span id="alert-count">0</span>
+                </div>
+            </div>
+            
+            <div class="alerts">
+                <h3>🚨 Recent Alerts</h3>
+                <div id="alert-feed"></div>
+            </div>
+            
+            <div class="tx-feed">
+                <h3>📈 Live Transactions</h3>
+                <div id="tx-feed"></div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        class BlockchainDashboard {
+            constructor() {
+                this.ws = null;
+                this.cy = null;
+                this.stats = {
+                    txCount: 0,
+                    walletCount: 0,
+                    totalVolume: 0,
+                    alertCount: 0
+                };
+                this.nodes = new Map();
+                this.edges = new Map();
+                
+                this.initGraph();
+                this.connect();
+                this.startStatsUpdate();
+            }
+            
+            initGraph() {
+                this.cy = cytoscape({
+                    container: document.getElementById('cy'),
+                    style: [
+                        {
+                            selector: 'node',
+                            style: {
+                                'background-color': '#666',
+                                'label': 'data(id)',
+                                'font-size': '10px',
+                                'color': '#fff',
+                                'text-valign': 'center',
+                                'width': 'mapData(volume, 0, 1000000, 20, 80)',
+                                'height': 'mapData(volume, 0, 1000000, 20, 80)'
+                            }
+                        },
+                        {
+                            selector: 'node.exchange',
+                            style: { 'background-color': '#00aa00' }
+                        },
+                        {
+                            selector: 'node.mixer',
+                            style: { 'background-color': '#ff4444' }
+                        },
+                        {
+                            selector: 'node.whale',
+                            style: { 'background-color': '#0088ff' }
+                        },
+                        {
+                            selector: 'edge',
+                            style: {
+                                'width': 'mapData(value, 0, 100, 1, 10)',
+                                'line-color': '#ccc',
+                                'target-arrow-color': '#ccc',
+                                'target-arrow-shape': 'triangle',
+                                'curve-style': 'bezier',
+                                'opacity': 0.7
+                            }
+                        },
+                        {
+                            selector: 'edge.whale',
+                            style: { 'line-color': '#ff4444', 'target-arrow-color': '#ff4444' }
+                        }
+                    ],
+                    layout: {
+                        name: 'cose',
+                        animate: true,
+                        animationDuration: 1000
+                    }
+                });
+            }
+            
+            connect() {
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                const wsUrl = `${protocol}//${window.location.host}/ws`;
+                
+                this.ws = new WebSocket(wsUrl);
+                
+                this.ws.onopen = () => {
+                    document.getElementById('status').textContent = 'Connected';
+                    document.getElementById('status').className = 'connection-status connected';
+                };
+                
+                this.ws.onclose = () => {
+                    document.getElementById('status').textContent = 'Disconnected';
+                    document.getElementById('status').className = 'connection-status disconnected';
+                    setTimeout(() => this.connect(), 5000);
+                };
+                
+                this.ws.onmessage = (event) => {
+                    const message = JSON.parse(event.data);
+                    this.handleMessage(message);
+                };
+            }
+            
+            handleMessage(message) {
+                switch (message.type) {
+                    case 'transaction':
+                        this.handleTransaction(message.data);
+                        break;
+                    case 'alert':
+                        this.handleAlert(message.data);
+                        break;
+                }
+            }
+            
+            handleTransaction(tx) {
+                this.stats.txCount++;
+                this.stats.totalVolume += tx.usd || 0;
+                
+                // Add nodes if they don't exist
+                if (!this.nodes.has(tx.from_addr)) {
+                    this.addNode(tx.from_addr, tx.usd || 0);
+                }
+                if (!this.nodes.has(tx.to_addr)) {
+                    this.addNode(tx.to_addr, tx.usd || 0);
+                }
+                
+                // Add edge
+                this.addEdge(tx.hash, tx.from_addr, tx.to_addr, tx.usd || 0);
+                
+                // Add to transaction feed
+                this.addToTxFeed(tx);
+                
+                // Update wallet count
+                this.stats.walletCount = this.nodes.size;
+            }
+            
+            handleAlert(alert) {
+                this.stats.alertCount++;
+                this.addToAlertFeed(alert);
+                
+                // Highlight nodes involved in alert
+                if (alert.payload.from_addr) {
+                    this.highlightNode(alert.payload.from_addr, alert.kind);
+                }
+                if (alert.payload.to_addr) {
+                    this.highlightNode(alert.payload.to_addr, alert.kind);
+                }
+            }
+            
+            addNode(address, volume) {
+                const shortAddr = address.substring(0, 8) + '...';
+                const nodeClass = this.getNodeClass(volume);
+                
+                this.cy.add({
+                    group: 'nodes',
+                    data: { id: address, volume: volume },
+                    classes: nodeClass
+                });
+                
+                this.nodes.set(address, { volume, class: nodeClass });
+            }
+            
+            addEdge(txHash, from, to, value) {
+                const edgeClass = value > 100000 ? 'whale' : '';
+                
+                this.cy.add({
+                    group: 'edges',
+                    data: { id: txHash, source: from, target: to, value: value },
+                    classes: edgeClass
+                });
+                
+                this.edges.set(txHash, { from, to, value });
+                
+                // Limit edges to prevent performance issues
+                if (this.edges.size > 1000) {
+                    const oldestEdge = this.edges.keys().next().value;
+                    this.cy.remove(`#${oldestEdge}`);
+                    this.edges.delete(oldestEdge);
+                }
+            }
+            
+            getNodeClass(volume) {
+                if (volume > 1000000) return 'whale';
+                if (volume > 100000) return 'exchange';
+                return '';
+            }
+            
+            highlightNode(address, alertType) {
+                const node = this.cy.getElementById(address);
+                if (node.length > 0) {
+                    node.addClass(alertType);
+                    setTimeout(() => node.removeClass(alertType), 5000);
+                }
+            }
+            
+            addToTxFeed(tx) {
+                const feed = document.getElementById('tx-feed');
+                const item = document.createElement('div');
+                item.className = `tx-item ${tx.usd > 100000 ? 'whale-tx' : 'normal-tx'}`;
+                item.innerHTML = `
+                    <div><strong>${tx.hash.substring(0, 10)}...</strong></div>
+                    <div>${tx.from_addr.substring(0, 8)}... → ${tx.to_addr.substring(0, 8)}...</div>
+                    <div>$${(tx.usd || 0).toLocaleString()}</div>
+                `;
+                
+                feed.insertBefore(item, feed.firstChild);
+                
+                // Keep only last 50 transactions
+                while (feed.children.length > 50) {
+                    feed.removeChild(feed.lastChild);
+                }
+            }
+            
+            addToAlertFeed(alert) {
+                const feed = document.getElementById('alert-feed');
+                const item = document.createElement('div');
+                item.className = `alert ${alert.payload.severity || 'medium'}`;
+                item.innerHTML = `
+                    <div><strong>${alert.kind.replace('_', ' ').toUpperCase()}</strong></div>
+                    <div>Score: ${alert.score.toFixed(2)}</div>
+                    <div>${JSON.stringify(alert.payload).substring(0, 100)}...</div>
+                `;
+                
+                feed.insertBefore(item, feed.firstChild);
+                
+                // Keep only last 20 alerts
+                while (feed.children.length > 20) {
+                    feed.removeChild(feed.lastChild);
+                }
+            }
+            
+            startStatsUpdate() {
+                setInterval(() => {
+                    document.getElementById('tx-rate').textContent = Math.floor(this.stats.txCount / 60);
+                    document.getElementById('wallet-count').textContent = this.stats.walletCount.toLocaleString();
+                    document.getElementById('total-volume').textContent = this.stats.totalVolume.toLocaleString();
+                    document.getElementById('alert-count').textContent = this.stats.alertCount.toLocaleString();
+                    
+                    // Reset tx count for rate calculation
+                    this.stats.txCount = 0;
+                }, 60000);
+            }
+        }
+        
+        // Initialize dashboard when page loads
+        document.addEventListener('DOMContentLoaded', () => {
+            new BlockchainDashboard();
+        });
+    </script>
+</body>
+</html>

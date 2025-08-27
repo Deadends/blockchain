@@ -1,0 +1,494 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Blockchain Intelligence Network</title>
+    <script src="https://d3js.org/d3.v7.min.js"></script>
+    <script src="https://unpkg.com/topojson@3"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
+        
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        
+        body {
+            background: #0a0a0a;
+            color: #ffffff;
+            font-family: 'Inter', sans-serif;
+            overflow: hidden;
+        }
+        
+        .container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        
+        #world-map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            z-index: 1;
+        }
+        
+        .country {
+            fill: #1a1a1a;
+            stroke: #333333;
+            stroke-width: 0.5;
+            transition: all 0.2s ease;
+        }
+        
+        .country:hover {
+            fill: #2a2a2a;
+            stroke: #555555;
+        }
+        
+        .attack-path {
+            fill: none;
+            stroke-width: 2;
+            opacity: 0.8;
+            filter: drop-shadow(0 0 4px currentColor);
+        }
+        
+        .source-dot {
+            fill: #ff4444;
+            stroke: #ff6666;
+            stroke-width: 1;
+            opacity: 0.9;
+            animation: pulse 2s infinite;
+        }
+        
+        .dest-dot {
+            fill: #4444ff;
+            stroke: #6666ff;
+            stroke-width: 1;
+            opacity: 0.7;
+        }
+        
+        @keyframes pulse {
+            0% { r: 3; opacity: 0.9; }
+            50% { r: 6; opacity: 0.5; }
+            100% { r: 3; opacity: 0.9; }
+        }
+        
+        .header {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            background: linear-gradient(180deg, rgba(0,0,0,0.9) 0%, transparent 100%);
+            padding: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 20;
+        }
+        
+        .logo {
+            font-size: 24px;
+            font-weight: 600;
+            color: #ffffff;
+        }
+        
+        .status {
+            background: #1a1a1a;
+            padding: 8px 16px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 500;
+            border: 1px solid #333333;
+        }
+        
+        .left-panel, .right-panel {
+            position: absolute;
+            top: 80px;
+            width: 280px;
+            background: rgba(0,0,0,0.85);
+            border: 1px solid #333333;
+            border-radius: 8px;
+            padding: 16px;
+            z-index: 20;
+            backdrop-filter: blur(10px);
+        }
+        
+        .left-panel { left: 20px; }
+        .right-panel { right: 20px; max-height: 400px; overflow-y: auto; }
+        
+        .panel-title {
+            color: #ffffff;
+            font-size: 14px;
+            font-weight: 600;
+            margin-bottom: 12px;
+            padding-bottom: 8px;
+            border-bottom: 1px solid #333333;
+        }
+        
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            margin: 8px 0;
+            font-size: 12px;
+        }
+        
+        .stat-value {
+            color: #4CAF50;
+            font-weight: 500;
+        }
+        
+        .tx-item {
+            background: rgba(255,255,255,0.05);
+            margin: 6px 0;
+            padding: 8px;
+            border-radius: 4px;
+            font-size: 11px;
+            border-left: 3px solid #4CAF50;
+            transition: all 0.2s ease;
+        }
+        
+        .tx-item:hover {
+            background: rgba(255,255,255,0.1);
+        }
+        
+        .tx-item.whale { border-left-color: #FF5722; }
+        .tx-item.vpn { border-left-color: #FF9800; }
+        .tx-item.mixer { border-left-color: #9C27B0; }
+        .tx-item.suspicious { border-left-color: #F44336; }
+        
+        .status-bar {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: linear-gradient(180deg, transparent 0%, rgba(0,0,0,0.9) 100%);
+            padding: 12px 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            z-index: 20;
+            font-size: 11px;
+            color: #888888;
+        }
+        
+        .connection-status {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            padding: 6px 12px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+            z-index: 25;
+        }
+        
+        .connected {
+            background: #4CAF50;
+            color: #000000;
+        }
+        
+        .disconnected {
+            background: #F44336;
+            color: #ffffff;
+        }
+        
+        .grid-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background-image: 
+                linear-gradient(rgba(255,255,255,0.03) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255,255,255,0.03) 1px, transparent 1px);
+            background-size: 40px 40px;
+            z-index: 0;
+            opacity: 0.5;
+        }
+    </style>
+</head>
+<body>
+    <div class="grid-overlay"></div>
+    <div class="connection-status disconnected" id="connection-status">CONNECTING</div>
+    
+    <div class="container">
+        <div class="header">
+            <div class="logo">Blockchain Intelligence Network</div>
+            <div class="status">THREAT LEVEL: <span id="threat-level">ELEVATED</span></div>
+        </div>
+
+        <svg id="world-map"></svg>
+        
+        <div class="left-panel">
+            <div class="panel-title">NETWORK STATISTICS</div>
+            <div class="stat-row">
+                <span>Active Connections:</span>
+                <span class="stat-value" id="connections">0</span>
+            </div>
+            <div class="stat-row">
+                <span>Transactions/Min:</span>
+                <span class="stat-value" id="tx-rate">0</span>
+            </div>
+            <div class="stat-row">
+                <span>Total Volume:</span>
+                <span class="stat-value" id="total-volume">$0</span>
+            </div>
+            <div class="stat-row">
+                <span>Whale Alerts:</span>
+                <span class="stat-value" id="whale-count">0</span>
+            </div>
+            <div class="stat-row">
+                <span>VPN/Tor Detected:</span>
+                <span class="stat-value" id="vpn-count">0</span>
+            </div>
+            <div class="stat-row">
+                <span>Mixer Activity:</span>
+                <span class="stat-value" id="mixer-count">0</span>
+            </div>
+        </div>
+        
+        <div class="right-panel">
+            <div class="panel-title">LIVE TRANSACTIONS</div>
+            <div id="transaction-feed"></div>
+        </div>
+        
+        <div class="status-bar">
+            <div>System Status: OPERATIONAL</div>
+            <div>Uptime: <span id="uptime">00:00:00</span></div>
+            <div>Last Update: <span id="last-update">Never</span></div>
+        </div>
+    </div>
+
+    <script>
+        let ws = null;
+        let stats = {
+            connections: 0,
+            txRate: 0,
+            totalVolume: 0,
+            whaleCount: 0,
+            vpnCount: 0,
+            mixerCount: 0
+        };
+        let startTime = Date.now();
+        let projection, svg;
+
+        function initMap() {
+            const width = window.innerWidth;
+            const height = window.innerHeight;
+            
+            projection = d3.geoNaturalEarth1()
+                .scale(Math.min(width, height) / 7)
+                .translate([width / 2, height / 2]);
+            
+            const path = d3.geoPath().projection(projection);
+            
+            svg = d3.select("#world-map")
+                .attr("width", width)
+                .attr("height", height);
+            
+            svg.selectAll('*').remove();
+            
+            d3.json("https://cdn.jsdelivr.net/npm/world-atlas@2/countries-110m.json").then(world => {
+                svg.append("g")
+                    .selectAll("path")
+                    .data(topojson.feature(world, world.objects.countries).features)
+                    .enter().append("path")
+                    .attr("class", "country")
+                    .attr("d", path);
+            }).catch(() => {
+                console.log('Map loading failed, using fallback');
+            });
+        }
+
+        function connectWebSocket() {
+            const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+            const wsUrl = `${protocol}//${window.location.hostname}:8090/ws`;
+            
+            ws = new WebSocket(wsUrl);
+            
+            ws.onopen = function() {
+                console.log('WebSocket connected');
+                document.getElementById('connection-status').textContent = 'CONNECTED';
+                document.getElementById('connection-status').className = 'connection-status connected';
+            };
+            
+            ws.onmessage = function(event) {
+                const message = JSON.parse(event.data);
+                handleMessage(message);
+            };
+            
+            ws.onclose = function() {
+                console.log('WebSocket disconnected');
+                document.getElementById('connection-status').textContent = 'DISCONNECTED';
+                document.getElementById('connection-status').className = 'connection-status disconnected';
+                setTimeout(connectWebSocket, 3000);
+            };
+        }
+
+        function handleMessage(message) {
+            if (message.type === 'transaction') {
+                handleTransaction(message.data);
+            }
+            updateLastUpdate();
+        }
+
+        function handleTransaction(tx) {
+            stats.totalVolume += tx.usd || 0;
+            stats.txRate++;
+            
+            if (tx.tags && tx.tags.includes('whale')) {
+                stats.whaleCount++;
+            }
+            if (tx.is_vpn || tx.is_tor) {
+                stats.vpnCount++;
+            }
+            if (tx.tags && tx.tags.some(tag => tag.includes('mixer') || tag.includes('tornado'))) {
+                stats.mixerCount++;
+            }
+            
+            addTransactionToFeed(tx);
+            createAttackVisualization(tx);
+            updateStats();
+        }
+
+        function createAttackVisualization(tx) {
+            if (!projection || !svg) return;
+            
+            const fromPoint = projection([tx.from_lng, tx.from_lat]);
+            const toPoint = projection([tx.to_lng, tx.to_lat]);
+            
+            if (!fromPoint || !toPoint) return;
+            
+            const color = getTransactionColor(tx);
+            
+            // Create curved path
+            const midX = (fromPoint[0] + toPoint[0]) / 2;
+            const midY = (fromPoint[1] + toPoint[1]) / 2;
+            const distance = Math.sqrt(Math.pow(toPoint[0] - fromPoint[0], 2) + Math.pow(toPoint[1] - fromPoint[1], 2));
+            const curvature = Math.min(distance * 0.2, 80);
+            
+            const controlX = midX;
+            const controlY = midY - curvature;
+            
+            const pathData = `M ${fromPoint[0]},${fromPoint[1]} Q ${controlX},${controlY} ${toPoint[0]},${toPoint[1]}`;
+            
+            // Add source dot
+            svg.append('circle')
+                .attr('class', 'source-dot')
+                .attr('cx', fromPoint[0])
+                .attr('cy', fromPoint[1])
+                .attr('r', 3)
+                .style('fill', color)
+                .transition()
+                .duration(3000)
+                .style('opacity', 0)
+                .remove();
+            
+            // Add destination dot
+            svg.append('circle')
+                .attr('class', 'dest-dot')
+                .attr('cx', toPoint[0])
+                .attr('cy', toPoint[1])
+                .attr('r', 2)
+                .style('fill', color)
+                .transition()
+                .delay(1500)
+                .duration(2000)
+                .style('opacity', 0)
+                .remove();
+            
+            // Add attack path
+            const path = svg.append('path')
+                .attr('class', 'attack-path')
+                .attr('d', pathData)
+                .style('stroke', color)
+                .style('opacity', 0);
+            
+            const totalLength = path.node().getTotalLength();
+            
+            path
+                .attr('stroke-dasharray', totalLength + ' ' + totalLength)
+                .attr('stroke-dashoffset', totalLength)
+                .transition()
+                .duration(2000)
+                .ease(d3.easeLinear)
+                .attr('stroke-dashoffset', 0)
+                .style('opacity', 0.8)
+                .transition()
+                .duration(1000)
+                .style('opacity', 0)
+                .remove();
+        }
+
+        function getTransactionColor(tx) {
+            if (tx.tags && tx.tags.includes('whale')) return '#FF5722';
+            if (tx.is_vpn || tx.is_tor) return '#FF9800';
+            if (tx.tags && tx.tags.some(tag => tag.includes('mixer'))) return '#9C27B0';
+            if (tx.usd > 100000) return '#F44336';
+            return '#4CAF50';
+        }
+
+        function addTransactionToFeed(tx) {
+            const feed = document.getElementById('transaction-feed');
+            const item = document.createElement('div');
+            
+            let className = 'tx-item';
+            if (tx.tags && tx.tags.includes('whale')) className += ' whale';
+            else if (tx.is_vpn || tx.is_tor) className += ' vpn';
+            else if (tx.tags && tx.tags.some(tag => tag.includes('mixer'))) className += ' mixer';
+            else if (tx.usd > 100000) className += ' suspicious';
+            
+            item.className = className;
+            item.innerHTML = `
+                <div style="display: flex; justify-content: space-between;">
+                    <strong>${tx.hash.substring(0, 10)}...</strong>
+                    <span>${tx.country}</span>
+                </div>
+                <div style="font-size: 10px; margin: 2px 0;">
+                    ${tx.from_addr.substring(0, 8)}... → ${tx.to_addr.substring(0, 8)}...
+                </div>
+                <div style="display: flex; justify-content: space-between; font-size: 10px;">
+                    <span>$${tx.usd.toLocaleString()}</span>
+                    <span>${new Date().toLocaleTimeString()}</span>
+                </div>
+            `;
+            
+            feed.insertBefore(item, feed.firstChild);
+            
+            while (feed.children.length > 12) {
+                feed.removeChild(feed.lastChild);
+            }
+        }
+
+        function updateStats() {
+            document.getElementById('connections').textContent = stats.connections;
+            document.getElementById('tx-rate').textContent = stats.txRate;
+            document.getElementById('total-volume').textContent = '$' + stats.totalVolume.toLocaleString();
+            document.getElementById('whale-count').textContent = stats.whaleCount;
+            document.getElementById('vpn-count').textContent = stats.vpnCount;
+            document.getElementById('mixer-count').textContent = stats.mixerCount;
+        }
+
+        function updateUptime() {
+            const elapsed = Date.now() - startTime;
+            const hours = Math.floor(elapsed / 3600000);
+            const minutes = Math.floor((elapsed % 3600000) / 60000);
+            const seconds = Math.floor((elapsed % 60000) / 1000);
+            
+            document.getElementById('uptime').textContent = 
+                `${hours.toString().padStart(2, '0')}:${minutes.toString().padStart(2, '0')}:${seconds.toString().padStart(2, '0')}`;
+        }
+
+        function updateLastUpdate() {
+            document.getElementById('last-update').textContent = new Date().toLocaleTimeString();
+        }
+
+        window.addEventListener('load', function() {
+            initMap();
+            connectWebSocket();
+            setInterval(updateUptime, 1000);
+            setInterval(() => { stats.txRate = 0; }, 60000);
+        });
+
+        window.addEventListener('resize', initMap);
+    </script>
+</body>
+</html>

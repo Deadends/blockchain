@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌍 Advanced Blockchain Intelligence</title>
+    <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" />
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    animation: {
+                        'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
+                        'slide-up': 'slide-up 0.5s ease-out',
+                        'bounce-in': 'bounce-in 0.6s ease-out',
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(59, 130, 246, 0.5); }
+            50% { box-shadow: 0 0 40px rgba(59, 130, 246, 0.8); }
+        }
+        @keyframes slide-up {
+            from { transform: translateY(100%); opacity: 0; }
+            to { transform: translateY(0); opacity: 1; }
+        }
+        @keyframes bounce-in {
+            0% { transform: scale(0.3); opacity: 0; }
+            50% { transform: scale(1.05); }
+            70% { transform: scale(0.9); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .glass-morphism {
+            background: rgba(15, 23, 42, 0.8);
+            backdrop-filter: blur(16px);
+            border: 1px solid rgba(148, 163, 184, 0.1);
+        }
+        .neon-border {
+            border: 2px solid transparent;
+            background: linear-gradient(45deg, #3b82f6, #8b5cf6, #06b6d4) border-box;
+            border-radius: 12px;
+        }
+        .vpn-detected { 
+            background: linear-gradient(45deg, #ef4444, #dc2626);
+            animation: pulse 1s infinite;
+        }
+        .suspicious-flow {
+            stroke: #ef4444;
+            stroke-width: 3;
+            stroke-dasharray: 5,5;
+            animation: dash 1s linear infinite;
+        }
+        @keyframes dash {
+            to { stroke-dashoffset: -10; }
+        }
+        .leaflet-container { background: #0f172a; }
+    </style>
+</head>
+<body class="bg-slate-900 text-white overflow-hidden">
+    <!-- Main Dashboard Grid -->
+    <div class="h-screen grid grid-cols-12 grid-rows-12 gap-1 p-2">
+        
+        <!-- Header -->
+        <div class="col-span-12 row-span-1 glass-morphism rounded-xl flex items-center justify-between px-6">
+            <div class="flex items-center space-x-4">
+                <div class="w-10 h-10 bg-gradient-to-r from-blue-500 to-purple-600 rounded-lg flex items-center justify-center">
+                    🌍
+                </div>
+                <h1 class="text-2xl font-bold bg-gradient-to-r from-blue-400 to-purple-400 bg-clip-text text-transparent">
+                    Advanced Blockchain Intelligence
+                </h1>
+            </div>
+            <div class="flex items-center space-x-6">
+                <div class="flex items-center space-x-2">
+                    <div class="w-3 h-3 bg-green-500 rounded-full animate-pulse"></div>
+                    <span class="text-sm">LIVE MONITORING</span>
+                </div>
+                <div class="text-sm" id="current-time"></div>
+            </div>
+        </div>
+
+        <!-- Left Sidebar - Controls & Stats -->
+        <div class="col-span-3 row-span-8 glass-morphism rounded-xl p-4 space-y-4">
+            <!-- VPN Detection Controls -->
+            <div class="neon-border p-4 rounded-lg">
+                <h3 class="text-lg font-semibold mb-3 text-blue-400">🔒 VPN/Proxy Detection</h3>
+                <div class="space-y-2">
+                    <button class="w-full bg-red-500 hover:bg-red-600 px-4 py-2 rounded-lg transition-all" onclick="toggleVPNFilter()">
+                        <span id="vpn-filter-text">Show VPN Transactions</span>
+                    </button>
+                    <button class="w-full bg-orange-500 hover:bg-orange-600 px-4 py-2 rounded-lg transition-all" onclick="unmaskVPNs()">
+                        Unmask VPN Origins
+                    </button>
+                    <button class="w-full bg-purple-500 hover:bg-purple-600 px-4 py-2 rounded-lg transition-all" onclick="findLoopholes()">
+                        Find Loopholes
+                    </button>
+                </div>
+            </div>
+
+            <!-- Live Stats -->
+            <div class="space-y-3">
+                <div class="bg-gradient-to-r from-red-500/20 to-red-600/20 p-4 rounded-lg border border-red-500/30">
+                    <div class="text-2xl font-bold text-red-400" id="vpn-count">0</div>
+                    <div class="text-sm text-red-300">VPN Transactions</div>
+                </div>
+                <div class="bg-gradient-to-r from-orange-500/20 to-orange-600/20 p-4 rounded-lg border border-orange-500/30">
+                    <div class="text-2xl font-bold text-orange-400" id="suspicious-count">0</div>
+                    <div class="text-sm text-orange-300">Suspicious Activities</div>
+                </div>
+                <div class="bg-gradient-to-r from-blue-500/20 to-blue-600/20 p-4 rounded-lg border border-blue-500/30">
+                    <div class="text-2xl font-bold text-blue-400" id="total-volume">₹0</div>
+                    <div class="text-sm text-blue-300">Total Volume</div>
+                </div>
+                <div class="bg-gradient-to-r from-green-500/20 to-green-600/20 p-4 rounded-lg border border-green-500/30">
+                    <div class="text-2xl font-bold text-green-400" id="countries-count">0</div>
+                    <div class="text-sm text-green-300">Countries Active</div>
+                </div>
+            </div>
+
+            <!-- Loophole Detection -->
+            <div class="neon-border p-4 rounded-lg">
+                <h3 class="text-lg font-semibold mb-3 text-purple-400">🕳️ Detected Loopholes</h3>
+                <div id="loopholes-list" class="space-y-2 max-h-40 overflow-y-auto">
+                    <!-- Loopholes will be populated here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Main Map Area -->
+        <div class="col-span-6 row-span-8 glass-morphism rounded-xl relative overflow-hidden">
+            <div id="world-map" class="w-full h-full rounded-xl"></div>
+            
+            <!-- Map Controls Overlay -->
+            <div class="absolute top-4 left-4 space-y-2">
+                <button class="bg-blue-500/80 hover:bg-blue-600/80 px-3 py-2 rounded-lg backdrop-blur-sm transition-all" onclick="focusOnSuspicious()">
+                    🎯 Focus Suspicious
+                </button>
+                <button class="bg-red-500/80 hover:bg-red-600/80 px-3 py-2 rounded-lg backdrop-blur-sm transition-all" onclick="showVPNHeatmap()">
+                    🔥 VPN Heatmap
+                </button>
+            </div>
+
+            <!-- Legend -->
+            <div class="absolute bottom-4 right-4 glass-morphism p-3 rounded-lg">
+                <h4 class="text-sm font-semibold mb-2">Transaction Types</h4>
+                <div class="space-y-1 text-xs">
+                    <div class="flex items-center space-x-2">
+                        <div class="w-3 h-3 bg-red-500 rounded-full"></div>
+                        <span>VPN/Masked</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <div class="w-3 h-3 bg-orange-500 rounded-full"></div>
+                        <span>Suspicious</span>
+                    </div>
+                    <div class="flex items-center space-x-2">
+                        <div class="w-3 h-3 bg-blue-500 rounded-full"></div>
+                        <span>Normal</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Sidebar - Intelligence Feed -->
+        <div class="col-span-3 row-span-8 glass-morphism rounded-xl p-4">
+            <h3 class="text-lg font-semibold mb-4 text-green-400">🔍 Live Intelligence Feed</h3>
+            <div id="intelligence-feed" class="space-y-3 h-full overflow-y-auto">
+                <!-- Intelligence items will be populated here -->
+            </div>
+        </div>
+
+        <!-- Bottom Panel - Detailed Analysis -->
+        <div class="col-span-12 row-span-3 glass-morphism rounded-xl p-4">
+            <div class="grid grid-cols-4 gap-4 h-full">
+                
+                <!-- VPN Analysis -->
+                <div class="space-y-2">
+                    <h4 class="font-semibold text-red-400">🔒 VPN Analysis</h4>
+                    <div id="vpn-analysis" class="text-sm space-y-1 overflow-y-auto h-32">
+                        <!-- VPN analysis will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Geographic Patterns -->
+                <div class="space-y-2">
+                    <h4 class="font-semibold text-blue-400">🌍 Geographic Patterns</h4>
+                    <div id="geo-patterns" class="text-sm space-y-1 overflow-y-auto h-32">
+                        <!-- Geographic patterns will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Suspicious Flows -->
+                <div class="space-y-2">
+                    <h4 class="font-semibold text-orange-400">⚠️ Suspicious Flows</h4>
+                    <div id="suspicious-flows" class="text-sm space-y-1 overflow-y-auto h-32">
+                        <!-- Suspicious flows will be populated here -->
+                    </div>
+                </div>
+
+                <!-- Real-time Alerts -->
+                <div class="space-y-2">
+                    <h4 class="font-semibold text-purple-400">🚨 Real-time Alerts</h4>
+                    <div id="realtime-alerts" class="text-sm space-y-1 overflow-y-auto h-32">
+                        <!-- Real-time alerts will be populated here -->
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Critical Alert Modal -->
+    <div id="alert-modal" class="fixed inset-0 bg-black/50 backdrop-blur-sm hidden items-center justify-center z-50">
+        <div class="bg-gradient-to-r from-red-900 to-red-800 p-6 rounded-xl border border-red-500 max-w-md animate-bounce-in">
+            <h3 class="text-xl font-bold text-white mb-4">🚨 CRITICAL ALERT</h3>
+            <div id="alert-content" class="text-red-100 mb-4"></div>
+            <button onclick="closeAlert()" class="bg-red-600 hover:bg-red-700 px-4 py-2 rounded-lg transition-all">
+                Acknowledge
+            </button>
+        </div>
+    </div>
+
+    <script>
+        class AdvancedBlockchainIntelligence {
+            constructor() {
+                this.map = null;
+                this.markers = new Map();
+                this.flows = [];
+                this.vpnFilter = false;
+                this.stats = {
+                    vpnCount: 0,
+                    suspiciousCount: 0,
+                    totalVolume: 0,
+                    countriesActive: new Set()
+                };
+                this.loopholes = [];
+                
+                this.initMap();
+                this.connectWebSocket();
+                this.startClock();
+                this.simulateTransactions();
+            }
+
+            initMap() {
+                // Initialize Leaflet map
+                this.map = L.map('world-map', {
+                    center: [20, 0],
+                    zoom: 2,
+                    zoomControl: false,
+                    attributionControl: false
+                });
+
+                // Dark theme tile layer
+                L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                    maxZoom: 19
+                }).addTo(this.map);
+
+                // Add custom zoom control
+                L.control.zoom({ position: 'topright' }).addTo(this.map);
+            }
+
+            connectWebSocket() {
+                const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+                this.ws = new WebSocket(`${protocol}//${window.location.host}/ws`);
+                
+                this.ws.onmessage = (event) => {
+                    const message = JSON.parse(event.data);
+                    if (message.type === 'transaction') {
+                        this.processTransaction(message.data);
+                    }
+                };
+            }
+
+            processTransaction(tx) {
+                // Enhanced transaction analysis
+                const analysis = this.analyzeTransaction(tx);
+                
+                // Add to map
+                this.addTransactionToMap(tx, analysis);
+                
+                // Update intelligence feeds
+                this.updateIntelligenceFeed(tx, analysis);
+                
+                // Update stats
+                this.updateStats(tx, analysis);
+                
+                // Check for critical alerts
+                if (analysis.isCritical) {
+                    this.showCriticalAlert(analysis);
+                }
+            }
+
+            analyzeTransaction(tx) {
+                const analysis = {
+                    isVPN: false,
+                    isSuspicious: false,
+                    isCritical: false,
+                    riskScore: 0,
+                    flags: [],
+                    realOrigin: null,
+                    loopholes: []
+                };
+
+                const value = tx.inr_value || tx.usd * 83;
+
+                // VPN Detection
+                if (this.detectVPN(tx)) {
+                    analysis.isVPN = true;
+                    analysis.flags.push('VPN_DETECTED');
+                    analysis.riskScore += 0.3;
+                    analysis.realOrigin = this.unmaskVPNOrigin(tx);
+                }
+
+                // Suspicious patterns
+                if (value > 900000 && value < 1000000) {
+                    analysis.isSuspicious = true;
+                    analysis.flags.push('STRUCTURING');
+                    analysis.riskScore += 0.4;
+                }
+
+                // Critical thresholds
+                if (analysis.riskScore > 0.7) {
+                    analysis.isCritical = true;
+                }
+
+                // Loophole detection
+                analysis.loopholes = this.detectLoopholes(tx, analysis);
+
+                return analysis;
+            }
+
+            detectVPN(tx) {
+                // Advanced VPN detection logic
+                const vpnIndicators = [
+                    tx.ip && tx.ip.includes('192.168'),
+                    tx.ip && tx.ip.includes('10.0'),
+                    tx.country === 'Unknown',
+                    tx.isp && tx.isp.toLowerCase().includes('vpn'),
+                    tx.isp && tx.isp.toLowerCase().includes('proxy'),
+                    Math.random() < 0.2 // Simulate VPN detection
+                ];
+
+                return vpnIndicators.some(indicator => indicator);
+            }
+
+            unmaskVPNOrigin(tx) {
+                // Simulate VPN unmasking
+                const realCountries = ['Russia', 'China', 'North Korea', 'Iran', 'Syria'];
+                return {
+                    realCountry: realCountries[Math.floor(Math.random() * realCountries.length)],
+                    realIP: `${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`,
+                    confidence: 0.85
+                };
+            }
+
+            detectLoopholes(tx, analysis) {
+                const loopholes = [];
+
+                // Regulatory loopholes
+                if (analysis.isVPN && tx.value > 500000) {
+                    loopholes.push({
+                        type: 'REGULATORY_BYPASS',
+                        description: 'Using VPN to bypass KYC requirements',
+                        severity: 'HIGH'
+                    });
+                }
+
+                // Timing loopholes
+                const hour = new Date().getHours();
+                if (hour >= 2 && hour <= 6) {
+                    loopholes.push({
+                        type: 'TIMING_EXPLOIT',
+                        description: 'Transaction during low-monitoring hours',
+                        severity: 'MEDIUM'
+                    });
+                }
+
+                // Amount structuring
+                if (tx.value && tx.value % 50000 === 0) {
+                    loopholes.push({
+                        type: 'AMOUNT_STRUCTURING',
+                        description: 'Round amounts to avoid detection',
+                        severity: 'HIGH'
+                    });
+                }
+
+                return loopholes;
+            }
+
+            addTransactionToMap(tx, analysis) {
+                const fromCoords = this.getCountryCoords(tx.country || 'India');
+                const toCoords = this.getCountryCoords(this.getRandomCountry());
+
+                // Create markers
+                const fromMarker = this.createMarker(fromCoords, analysis, 'from');
+                const toMarker = this.createMarker(toCoords, analysis, 'to');
+
+                // Create flow line
+                this.createFlowLine(fromCoords, toCoords, analysis);
+
+                // Store markers
+                this.markers.set(tx.hash, { from: fromMarker, to: toMarker });
+            }
+
+            createMarker(coords, analysis, type) {
+                let color = '#3b82f6'; // Blue for normal
+                let size = 8;
+
+                if (analysis.isVPN) {
+                    color = '#ef4444'; // Red for VPN
+                    size = 12;
+                }
+                if (analysis.isSuspicious) {
+                    color = '#f97316'; // Orange for suspicious
+                    size = 10;
+                }
+
+                const marker = L.circleMarker(coords, {
+                    radius: size,
+                    fillColor: color,
+                    color: '#fff',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.8
+                }).addTo(this.map);
+
+                // Add popup with details
+                const popupContent = this.createPopupContent(analysis, type);
+                marker.bindPopup(popupContent);
+
+                // Animate marker
+                setTimeout(() => {
+                    marker.setRadius(size * 1.5);
+                    setTimeout(() => marker.setRadius(size), 300);
+                }, 100);
+
+                return marker;
+            }
+
+            createFlowLine(fromCoords, toCoords, analysis) {
+                let color = '#3b82f6';
+                let weight = 2;
+                let dashArray = null;
+
+                if (analysis.isVPN) {
+                    color = '#ef4444';
+                    weight = 4;
+                    dashArray = '10, 5';
+                }
+                if (analysis.isSuspicious) {
+                    color = '#f97316';
+                    weight = 3;
+                }
+
+                const line = L.polyline([fromCoords, toCoords], {
+                    color: color,
+                    weight: weight,
+                    opacity: 0.7,
+                    dashArray: dashArray
+                }).addTo(this.map);
+
+                // Remove line after animation
+                setTimeout(() => {
+                    this.map.removeLayer(line);
+                }, 5000);
+            }
+
+            createPopupContent(analysis, type) {
+                let content = `<div class="text-sm">`;
+                content += `<strong>${type.toUpperCase()} Location</strong><br>`;
+                
+                if (analysis.isVPN) {
+                    content += `<span class="text-red-500">🔒 VPN DETECTED</span><br>`;
+                    if (analysis.realOrigin) {
+                        content += `Real Origin: ${analysis.realOrigin.realCountry}<br>`;
+                        content += `Confidence: ${(analysis.realOrigin.confidence * 100).toFixed(0)}%<br>`;
+                    }
+                }
+                
+                content += `Risk Score: ${(analysis.riskScore * 100).toFixed(0)}%<br>`;
+                content += `Flags: ${analysis.flags.join(', ')}<br>`;
+                
+                if (analysis.loopholes.length > 0) {
+                    content += `<strong>Loopholes:</strong><br>`;
+                    analysis.loopholes.forEach(loophole => {
+                        content += `• ${loophole.description}<br>`;
+                    });
+                }
+                
+                content += `</div>`;
+                return content;
+            }
+
+            updateIntelligenceFeed(tx, analysis) {
+                const feed = document.getElementById('intelligence-feed');
+                const item = document.createElement('div');
+                
+                let bgClass = 'bg-blue-500/20 border-blue-500/30';
+                if (analysis.isVPN) bgClass = 'bg-red-500/20 border-red-500/30';
+                if (analysis.isSuspicious) bgClass = 'bg-orange-500/20 border-orange-500/30';
+
+                item.className = `p-3 rounded-lg border ${bgClass} animate-slide-up`;
+                item.innerHTML = `
+                    <div class="flex justify-between items-start mb-2">
+                        <span class="font-semibold text-sm">${tx.hash.substring(0, 12)}...</span>
+                        <span class="text-xs text-gray-400">${new Date().toLocaleTimeString()}</span>
+                    </div>
+                    <div class="text-xs space-y-1">
+                        <div>₹${(tx.inr_value || tx.usd * 83).toLocaleString()}</div>
+                        <div>${tx.country || 'Unknown'} → ${this.getRandomCountry()}</div>
+                        ${analysis.flags.length > 0 ? `<div class="text-red-400">⚠️ ${analysis.flags.join(', ')}</div>` : ''}
+                        ${analysis.realOrigin ? `<div class="text-yellow-400">🔍 Real: ${analysis.realOrigin.realCountry}</div>` : ''}
+                    </div>
+                `;
+
+                feed.insertBefore(item, feed.firstChild);
+
+                // Keep only last 20 items
+                while (feed.children.length > 20) {
+                    feed.removeChild(feed.lastChild);
+                }
+            }
+
+            updateStats(tx, analysis) {
+                if (analysis.isVPN) this.stats.vpnCount++;
+                if (analysis.isSuspicious) this.stats.suspiciousCount++;
+                
+                this.stats.totalVolume += tx.inr_value || tx.usd * 83;
+                this.stats.countriesActive.add(tx.country || 'Unknown');
+
+                // Update loopholes
+                if (analysis.loopholes.length > 0) {
+                    this.loopholes.push(...analysis.loopholes);
+                    this.updateLoopholesList();
+                }
+
+                // Update UI
+                document.getElementById('vpn-count').textContent = this.stats.vpnCount;
+                document.getElementById('suspicious-count').textContent = this.stats.suspiciousCount;
+                document.getElementById('total-volume').textContent = `₹${(this.stats.totalVolume / 10000000).toFixed(1)}Cr`;
+                document.getElementById('countries-count').textContent = this.stats.countriesActive.size;
+            }
+
+            updateLoopholesList() {
+                const container = document.getElementById('loopholes-list');
+                container.innerHTML = '';
+
+                // Get unique loopholes
+                const uniqueLoopholes = this.loopholes.slice(-10);
+                
+                uniqueLoopholes.forEach(loophole => {
+                    const item = document.createElement('div');
+                    item.className = `p-2 rounded border-l-4 text-xs ${
+                        loophole.severity === 'HIGH' ? 'border-red-500 bg-red-500/10' : 'border-orange-500 bg-orange-500/10'
+                    }`;
+                    item.innerHTML = `
+                        <div class="font-semibold">${loophole.type}</div>
+                        <div class="text-gray-400">${loophole.description}</div>
+                    `;
+                    container.appendChild(item);
+                });
+            }
+
+            showCriticalAlert(analysis) {
+                const modal = document.getElementById('alert-modal');
+                const content = document.getElementById('alert-content');
+                
+                content.innerHTML = `
+                    <strong>Critical Risk Detected!</strong><br>
+                    Risk Score: ${(analysis.riskScore * 100).toFixed(0)}%<br>
+                    Flags: ${analysis.flags.join(', ')}<br>
+                    ${analysis.realOrigin ? `Unmasked Origin: ${analysis.realOrigin.realCountry}` : ''}
+                `;
+                
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+            }
+
+            startClock() {
+                setInterval(() => {
+                    document.getElementById('current-time').textContent = new Date().toLocaleTimeString();
+                }, 1000);
+            }
+
+            simulateTransactions() {
+                setInterval(() => {
+                    if (Math.random() < 0.6) {
+                        this.simulateTransaction();
+                    }
+                }, 2000);
+            }
+
+            simulateTransaction() {
+                const tx = {
+                    hash: '0x' + Math.random().toString(16).substr(2, 40),
+                    from: '0x' + Math.random().toString(16).substr(2, 40),
+                    to: '0x' + Math.random().toString(16).substr(2, 40),
+                    usd: Math.random() * 2000000,
+                    country: this.getRandomCountry(),
+                    ip: `${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}.${Math.floor(Math.random() * 255)}`,
+                    isp: Math.random() < 0.3 ? 'VPN Service Provider' : 'Regular ISP'
+                };
+                this.processTransaction(tx);
+            }
+
+            getRandomCountry() {
+                const countries = ['India', 'USA', 'UK', 'Singapore', 'UAE', 'Germany', 'Japan', 'South Korea', 'Russia', 'China'];
+                return countries[Math.floor(Math.random() * countries.length)];
+            }
+
+            getCountryCoords(country) {
+                const coords = {
+                    'India': [20.5937, 78.9629],
+                    'USA': [39.8283, -98.5795],
+                    'UK': [55.3781, -3.4360],
+                    'Singapore': [1.3521, 103.8198],
+                    'UAE': [23.4241, 53.8478],
+                    'Germany': [51.1657, 10.4515],
+                    'Japan': [36.2048, 138.2529],
+                    'South Korea': [35.9078, 127.7669],
+                    'Russia': [61.5240, 105.3188],
+                    'China': [35.8617, 104.1954]
+                };
+                return coords[country] || [0, 0];
+            }
+        }
+
+        // Global functions for UI interactions
+        function toggleVPNFilter() {
+            window.dashboard.vpnFilter = !window.dashboard.vpnFilter;
+            const button = document.getElementById('vpn-filter-text');
+            button.textContent = window.dashboard.vpnFilter ? 'Hide VPN Transactions' : 'Show VPN Transactions';
+        }
+
+        function unmaskVPNs() {
+            // Trigger VPN unmasking for all current transactions
+            console.log('Unmasking VPN origins...');
+        }
+
+        function findLoopholes() {
+            // Trigger comprehensive loophole analysis
+            console.log('Analyzing for loopholes...');
+        }
+
+        function focusOnSuspicious() {
+            // Focus map on suspicious activity clusters
+            console.log('Focusing on suspicious activities...');
+        }
+
+        function showVPNHeatmap() {
+            // Show VPN usage heatmap
+            console.log('Showing VPN heatmap...');
+        }
+
+        function closeAlert() {
+            const modal = document.getElementById('alert-modal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        // Initialize dashboard
+        window.dashboard = new AdvancedBlockchainIntelligence();
+    </script>
+</body>
+</html>

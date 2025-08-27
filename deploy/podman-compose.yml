@@ -1,0 +1,58 @@
+version: '3.8'
+
+services:
+  postgres:
+    image: docker.io/postgres:15
+    environment:
+      POSTGRES_DB: blockchain_intel
+      POSTGRES_USER: intel_user
+      POSTGRES_PASSWORD: intel_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U intel_user -d blockchain_intel"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  nats:
+    image: docker.io/nats:2.10
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    command: ["--jetstream", "--store_dir=/data"]
+    volumes:
+      - nats_data:/data
+
+  redis:
+    image: docker.io/redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  blockchain-intel:
+    build: 
+      context: ..
+      dockerfile: Dockerfile
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgres://intel_user:intel_pass@postgres:5432/blockchain_intel?sslmode=disable
+      - NATS_URL=nats://nats:4222
+      - REDIS_URL=redis://redis:6379
+      - ETHERSCAN_API_KEY=${ETHERSCAN_API_KEY}
+    depends_on:
+      - postgres
+      - nats
+      - redis
+    volumes:
+      - ../data:/app/data:Z
+    restart: unless-stopped
+
+volumes:
+  postgres_data:
+  nats_data:
+  redis_data:

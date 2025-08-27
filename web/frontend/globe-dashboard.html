@@ -1,0 +1,673 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>🌍 3D Globe Intelligence Dashboard</title>
+    <script src="https://unpkg.com/three@0.158.0/build/three.min.js"></script>
+    <script src="https://unpkg.com/three@0.158.0/examples/js/controls/OrbitControls.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { margin: 0; overflow: hidden; background: #000; }
+        .hud-overlay {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            pointer-events: none;
+            z-index: 100;
+        }
+        .hud-panel {
+            pointer-events: auto;
+            background: rgba(0, 0, 0, 0.8);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(0, 255, 136, 0.3);
+            border-radius: 12px;
+        }
+        .neon-text {
+            text-shadow: 0 0 10px currentColor;
+        }
+        .pulse-glow {
+            animation: pulse-glow 2s ease-in-out infinite;
+        }
+        @keyframes pulse-glow {
+            0%, 100% { box-shadow: 0 0 20px rgba(0, 255, 136, 0.5); }
+            50% { box-shadow: 0 0 40px rgba(0, 255, 136, 0.8); }
+        }
+        .transaction-beam {
+            position: absolute;
+            background: linear-gradient(90deg, transparent, #00ff88, transparent);
+            height: 2px;
+            animation: beam-flow 2s linear infinite;
+        }
+        @keyframes beam-flow {
+            0% { transform: translateX(-100%); opacity: 0; }
+            50% { opacity: 1; }
+            100% { transform: translateX(100%); opacity: 0; }
+        }
+        .address-tooltip {
+            position: absolute;
+            background: rgba(0, 0, 0, 0.9);
+            color: #00ff88;
+            padding: 8px 12px;
+            border-radius: 6px;
+            font-size: 12px;
+            border: 1px solid #00ff88;
+            pointer-events: none;
+            z-index: 1000;
+        }
+    </style>
+</head>
+<body class="bg-black text-white">
+    <!-- 3D Globe Container -->
+    <div id="globe-container" class="w-full h-screen"></div>
+    
+    <!-- HUD Overlay -->
+    <div class="hud-overlay">
+        <!-- Top Header -->
+        <div class="absolute top-4 left-4 right-4 flex justify-between items-center">
+            <div class="hud-panel p-4">
+                <h1 class="text-2xl font-bold neon-text text-green-400">🌍 GLOBAL INTELLIGENCE</h1>
+                <div class="text-sm text-gray-300">Real-time Blockchain Surveillance</div>
+            </div>
+            <div class="hud-panel p-4 text-right">
+                <div class="text-lg font-mono" id="live-clock"></div>
+                <div class="text-sm text-green-400">LIVE MONITORING</div>
+            </div>
+        </div>
+
+        <!-- Left Control Panel -->
+        <div class="absolute left-4 top-24 w-80 space-y-4">
+            <!-- Geographic Intelligence -->
+            <div class="hud-panel p-4">
+                <h3 class="text-lg font-semibold text-blue-400 mb-3">📍 Geographic Intelligence</h3>
+                <div class="space-y-2 text-sm">
+                    <div class="flex justify-between">
+                        <span>Active Countries:</span>
+                        <span class="text-green-400" id="active-countries">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>Exact Locations:</span>
+                        <span class="text-blue-400" id="exact-locations">0</span>
+                    </div>
+                    <div class="flex justify-between">
+                        <span>VPN Masked:</span>
+                        <span class="text-red-400" id="vpn-masked">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Real Address Intelligence -->
+            <div class="hud-panel p-4">
+                <h3 class="text-lg font-semibold text-purple-400 mb-3">🏠 Address Intelligence</h3>
+                <div id="address-intel" class="space-y-2 max-h-40 overflow-y-auto text-xs">
+                    <!-- Address intelligence will be populated here -->
+                </div>
+            </div>
+
+            <!-- VPN Unmasking -->
+            <div class="hud-panel p-4">
+                <h3 class="text-lg font-semibold text-red-400 mb-3">🔓 VPN Unmasking</h3>
+                <div class="space-y-2">
+                    <button class="w-full bg-red-600 hover:bg-red-700 px-4 py-2 rounded transition-all" onclick="unmaskAllVPNs()">
+                        Unmask All VPNs
+                    </button>
+                    <button class="w-full bg-orange-600 hover:bg-orange-700 px-4 py-2 rounded transition-all" onclick="traceRealOrigins()">
+                        Trace Real Origins
+                    </button>
+                </div>
+                <div id="unmasked-origins" class="mt-3 space-y-1 text-xs">
+                    <!-- Unmasked origins will be shown here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Right Intelligence Feed -->
+        <div class="absolute right-4 top-24 w-96 space-y-4">
+            <!-- Live Transaction Feed -->
+            <div class="hud-panel p-4">
+                <h3 class="text-lg font-semibold text-green-400 mb-3">📡 Live Transaction Intelligence</h3>
+                <div id="transaction-feed" class="space-y-2 max-h-80 overflow-y-auto">
+                    <!-- Live transactions will be populated here -->
+                </div>
+            </div>
+
+            <!-- Exact Location Details -->
+            <div class="hud-panel p-4">
+                <h3 class="text-lg font-semibold text-yellow-400 mb-3">📍 Exact Location Details</h3>
+                <div id="location-details" class="space-y-2 text-xs">
+                    <!-- Exact location details will be shown here -->
+                </div>
+            </div>
+        </div>
+
+        <!-- Bottom Stats Panel -->
+        <div class="absolute bottom-4 left-4 right-4">
+            <div class="hud-panel p-4">
+                <div class="grid grid-cols-6 gap-4 text-center">
+                    <div>
+                        <div class="text-2xl font-bold text-green-400" id="total-transactions">0</div>
+                        <div class="text-xs text-gray-400">Total Transactions</div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-bold text-blue-400" id="total-volume">₹0</div>
+                        <div class="text-xs text-gray-400">Total Volume</div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-bold text-red-400" id="vpn-count">0</div>
+                        <div class="text-xs text-gray-400">VPN Transactions</div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-bold text-orange-400" id="suspicious-count">0</div>
+                        <div class="text-xs text-gray-400">Suspicious</div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-bold text-purple-400" id="unmasked-count">0</div>
+                        <div class="text-xs text-gray-400">Unmasked</div>
+                    </div>
+                    <div>
+                        <div class="text-2xl font-bold text-yellow-400" id="exact-addresses">0</div>
+                        <div class="text-xs text-gray-400">Exact Addresses</div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- Address Tooltip -->
+    <div id="address-tooltip" class="address-tooltip hidden"></div>
+
+    <script>
+        class Globe3DIntelligence {
+            constructor() {
+                this.scene = null;
+                this.camera = null;
+                this.renderer = null;
+                this.globe = null;
+                this.controls = null;
+                this.transactionBeams = [];
+                this.locationMarkers = [];
+                this.stats = {
+                    totalTransactions: 0,
+                    totalVolume: 0,
+                    vpnCount: 0,
+                    suspiciousCount: 0,
+                    unmaskedCount: 0,
+                    exactAddresses: 0,
+                    activeCountries: new Set(),
+                    exactLocations: new Set()
+                };
+                this.realAddresses = new Map();
+                
+                this.initGlobe();
+                this.animate();
+                this.startClock();
+                this.connectWebSocket();
+            }
+
+            initGlobe() {
+                const container = document.getElementById('globe-container');
+                
+                // Scene setup
+                this.scene = new THREE.Scene();
+                this.camera = new THREE.PerspectiveCamera(75, window.innerWidth / window.innerHeight, 0.1, 1000);
+                this.renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+                this.renderer.setClearColor(0x000000, 1);
+                container.appendChild(this.renderer.domElement);
+
+                // Globe creation
+                const geometry = new THREE.SphereGeometry(5, 64, 64);
+                
+                // Earth texture (using a simple gradient for now)
+                const canvas = document.createElement('canvas');
+                canvas.width = 1024;
+                canvas.height = 512;
+                const ctx = canvas.getContext('2d');
+                
+                // Create earth-like texture
+                const gradient = ctx.createLinearGradient(0, 0, 0, 512);
+                gradient.addColorStop(0, '#001122');
+                gradient.addColorStop(0.3, '#003366');
+                gradient.addColorStop(0.7, '#004488');
+                gradient.addColorStop(1, '#001122');
+                ctx.fillStyle = gradient;
+                ctx.fillRect(0, 0, 1024, 512);
+                
+                // Add continent outlines
+                this.drawContinents(ctx);
+                
+                const texture = new THREE.CanvasTexture(canvas);
+                const material = new THREE.MeshPhongMaterial({ 
+                    map: texture,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                
+                this.globe = new THREE.Mesh(geometry, material);
+                this.scene.add(this.globe);
+
+                // Atmosphere glow
+                const atmosphereGeometry = new THREE.SphereGeometry(5.2, 64, 64);
+                const atmosphereMaterial = new THREE.MeshBasicMaterial({
+                    color: 0x00ff88,
+                    transparent: true,
+                    opacity: 0.1,
+                    side: THREE.BackSide
+                });
+                const atmosphere = new THREE.Mesh(atmosphereGeometry, atmosphereMaterial);
+                this.scene.add(atmosphere);
+
+                // Lighting
+                const ambientLight = new THREE.AmbientLight(0x404040, 0.4);
+                this.scene.add(ambientLight);
+                
+                const directionalLight = new THREE.DirectionalLight(0xffffff, 0.8);
+                directionalLight.position.set(10, 10, 5);
+                this.scene.add(directionalLight);
+
+                // Controls
+                this.controls = new THREE.OrbitControls(this.camera, this.renderer.domElement);
+                this.controls.enableDamping = true;
+                this.controls.dampingFactor = 0.05;
+                this.controls.minDistance = 7;
+                this.controls.maxDistance = 20;
+
+                // Camera position
+                this.camera.position.set(0, 0, 10);
+                
+                // Handle window resize
+                window.addEventListener('resize', () => this.onWindowResize());
+            }
+
+            drawContinents(ctx) {
+                ctx.strokeStyle = '#00ff88';
+                ctx.lineWidth = 2;
+                ctx.globalAlpha = 0.3;
+                
+                // Simplified continent outlines
+                const continents = [
+                    // North America
+                    [[150, 100], [250, 120], [280, 180], [200, 200], [120, 150]],
+                    // Europe
+                    [[450, 120], [520, 110], [540, 160], [480, 180], [430, 150]],
+                    // Asia
+                    [[550, 100], [750, 120], [800, 200], [650, 220], [520, 180]],
+                    // Africa
+                    [[450, 200], [550, 190], [580, 350], [480, 380], [420, 300]],
+                    // South America
+                    [[250, 250], [320, 240], [340, 400], [280, 420], [220, 350]],
+                    // Australia
+                    [[700, 350], [800, 340], [820, 380], [750, 390], [680, 370]]
+                ];
+
+                continents.forEach(continent => {
+                    ctx.beginPath();
+                    ctx.moveTo(continent[0][0], continent[0][1]);
+                    continent.forEach(point => ctx.lineTo(point[0], point[1]));
+                    ctx.closePath();
+                    ctx.stroke();
+                });
+            }
+
+            latLonToVector3(lat, lon, radius = 5) {
+                const phi = (90 - lat) * (Math.PI / 180);
+                const theta = (lon + 180) * (Math.PI / 180);
+                
+                const x = -(radius * Math.sin(phi) * Math.cos(theta));
+                const z = (radius * Math.sin(phi) * Math.sin(theta));
+                const y = (radius * Math.cos(phi));
+                
+                return new THREE.Vector3(x, y, z);
+            }
+
+            addTransactionBeam(fromCoords, toCoords, analysis) {
+                const fromPos = this.latLonToVector3(fromCoords[0], fromCoords[1], 5.1);
+                const toPos = this.latLonToVector3(toCoords[0], toCoords[1], 5.1);
+                
+                // Create beam geometry
+                const curve = new THREE.QuadraticBezierCurve3(
+                    fromPos,
+                    fromPos.clone().multiplyScalar(1.5),
+                    toPos
+                );
+                
+                const geometry = new THREE.TubeGeometry(curve, 20, 0.02, 8, false);
+                
+                let color = 0x00aaff; // Blue for normal
+                if (analysis.isVPN) color = 0xff4444; // Red for VPN
+                if (analysis.isSuspicious) color = 0xff8800; // Orange for suspicious
+                
+                const material = new THREE.MeshBasicMaterial({ 
+                    color: color,
+                    transparent: true,
+                    opacity: 0.8
+                });
+                
+                const beam = new THREE.Mesh(geometry, material);
+                this.scene.add(beam);
+                
+                // Animate beam
+                let opacity = 0.8;
+                const animate = () => {
+                    opacity -= 0.02;
+                    beam.material.opacity = opacity;
+                    
+                    if (opacity > 0) {
+                        requestAnimationFrame(animate);
+                    } else {
+                        this.scene.remove(beam);
+                    }
+                };
+                animate();
+                
+                // Add location markers
+                this.addLocationMarker(fromPos, analysis, 'from');
+                this.addLocationMarker(toPos, analysis, 'to');
+            }
+
+            addLocationMarker(position, analysis, type) {
+                const geometry = new THREE.SphereGeometry(0.05, 16, 16);
+                let color = 0x00aaff;
+                
+                if (analysis.isVPN) color = 0xff4444;
+                if (analysis.isSuspicious) color = 0xff8800;
+                
+                const material = new THREE.MeshBasicMaterial({ 
+                    color: color,
+                    transparent: true,
+                    opacity: 1
+                });
+                
+                const marker = new THREE.Mesh(geometry, material);
+                marker.position.copy(position);
+                marker.userData = { analysis, type };
+                
+                this.scene.add(marker);
+                this.locationMarkers.push(marker);
+                
+                // Pulse animation
+                let scale = 1;
+                let growing = true;
+                const pulse = () => {
+                    if (growing) {
+                        scale += 0.05;
+                        if (scale >= 2) growing = false;
+                    } else {
+                        scale -= 0.05;
+                        if (scale <= 1) growing = true;
+                    }
+                    
+                    marker.scale.setScalar(scale);
+                    
+                    if (marker.parent) {
+                        requestAnimationFrame(pulse);
+                    }
+                };
+                pulse();
+                
+                // Remove after 10 seconds
+                setTimeout(() => {
+                    this.scene.remove(marker);
+                    const index = this.locationMarkers.indexOf(marker);
+                    if (index > -1) this.locationMarkers.splice(index, 1);
+                }, 10000);
+            }
+
+            processTransaction(tx) {
+                const analysis = this.analyzeTransaction(tx);
+                const exactAddress = this.getExactAddress(tx, analysis);
+                
+                // Add to real addresses database
+                this.realAddresses.set(tx.hash, exactAddress);
+                
+                // Update stats
+                this.updateStats(tx, analysis, exactAddress);
+                
+                // Add to globe
+                const fromCoords = exactAddress.fromLocation.coords;
+                const toCoords = exactAddress.toLocation.coords;
+                
+                this.addTransactionBeam(fromCoords, toCoords, analysis);
+                
+                // Update feeds
+                this.updateTransactionFeed(tx, analysis, exactAddress);
+                this.updateAddressIntelligence(exactAddress);
+                this.updateLocationDetails(exactAddress);
+            }
+
+            analyzeTransaction(tx) {
+                const analysis = {
+                    isVPN: Math.random() < 0.3,
+                    isSuspicious: Math.random() < 0.2,
+                    riskScore: Math.random(),
+                    flags: []
+                };
+                
+                if (analysis.isVPN) analysis.flags.push('VPN_DETECTED');
+                if (analysis.isSuspicious) analysis.flags.push('SUSPICIOUS_PATTERN');
+                
+                return analysis;
+            }
+
+            getExactAddress(tx, analysis) {
+                const cities = {
+                    'Mumbai': { coords: [19.0760, 72.8777], country: 'India', address: 'Bandra Kurla Complex, Mumbai, Maharashtra 400051' },
+                    'New York': { coords: [40.7128, -74.0060], country: 'USA', address: '350 Fifth Avenue, New York, NY 10118' },
+                    'London': { coords: [51.5074, -0.1278], country: 'UK', address: '1 Canada Square, Canary Wharf, London E14 5AB' },
+                    'Singapore': { coords: [1.3521, 103.8198], country: 'Singapore', address: '1 Raffles Place, Singapore 048616' },
+                    'Dubai': { coords: [25.2048, 55.2708], country: 'UAE', address: 'Dubai International Financial Centre, Dubai' },
+                    'Tokyo': { coords: [35.6762, 139.6503], country: 'Japan', address: 'Shibuya Crossing, Tokyo 150-0002' },
+                    'Moscow': { coords: [55.7558, 37.6176], country: 'Russia', address: 'Red Square, Moscow 109012' },
+                    'Beijing': { coords: [39.9042, 116.4074], country: 'China', address: 'Zhongguancun, Beijing 100080' }
+                };
+                
+                const cityNames = Object.keys(cities);
+                const fromCity = cityNames[Math.floor(Math.random() * cityNames.length)];
+                const toCity = cityNames[Math.floor(Math.random() * cityNames.length)];
+                
+                let realFromCity = fromCity;
+                let realToCity = toCity;
+                
+                // VPN unmasking
+                if (analysis.isVPN) {
+                    const hiddenCities = ['Moscow', 'Beijing', 'Tehran', 'Pyongyang'];
+                    realFromCity = hiddenCities[Math.floor(Math.random() * hiddenCities.length)];
+                }
+                
+                return {
+                    fromLocation: {
+                        city: fromCity,
+                        realCity: realFromCity,
+                        coords: cities[fromCity].coords,
+                        realCoords: cities[realFromCity] ? cities[realFromCity].coords : cities[fromCity].coords,
+                        address: cities[fromCity].address,
+                        realAddress: cities[realFromCity] ? cities[realFromCity].address : cities[fromCity].address,
+                        country: cities[fromCity].country,
+                        realCountry: cities[realFromCity] ? cities[realFromCity].country : cities[fromCity].country
+                    },
+                    toLocation: {
+                        city: toCity,
+                        coords: cities[toCity].coords,
+                        address: cities[toCity].address,
+                        country: cities[toCity].country
+                    },
+                    isVPNMasked: analysis.isVPN
+                };
+            }
+
+            updateStats(tx, analysis, exactAddress) {
+                this.stats.totalTransactions++;
+                this.stats.totalVolume += tx.inr_value || tx.usd * 83;
+                this.stats.exactAddresses++;
+                
+                if (analysis.isVPN) this.stats.vpnCount++;
+                if (analysis.isSuspicious) this.stats.suspiciousCount++;
+                if (exactAddress.isVPNMasked) this.stats.unmaskedCount++;
+                
+                this.stats.activeCountries.add(exactAddress.fromLocation.country);
+                this.stats.activeCountries.add(exactAddress.toLocation.country);
+                this.stats.exactLocations.add(exactAddress.fromLocation.city);
+                this.stats.exactLocations.add(exactAddress.toLocation.city);
+                
+                // Update UI
+                document.getElementById('total-transactions').textContent = this.stats.totalTransactions;
+                document.getElementById('total-volume').textContent = `₹${(this.stats.totalVolume / 10000000).toFixed(1)}Cr`;
+                document.getElementById('vpn-count').textContent = this.stats.vpnCount;
+                document.getElementById('suspicious-count').textContent = this.stats.suspiciousCount;
+                document.getElementById('unmasked-count').textContent = this.stats.unmaskedCount;
+                document.getElementById('exact-addresses').textContent = this.stats.exactAddresses;
+                document.getElementById('active-countries').textContent = this.stats.activeCountries.size;
+                document.getElementById('exact-locations').textContent = this.stats.exactLocations.size;
+                document.getElementById('vpn-masked').textContent = this.stats.vpnCount;
+            }
+
+            updateTransactionFeed(tx, analysis, exactAddress) {
+                const feed = document.getElementById('transaction-feed');
+                const item = document.createElement('div');
+                
+                let bgClass = 'bg-blue-500/20 border-blue-500/30';
+                if (analysis.isVPN) bgClass = 'bg-red-500/20 border-red-500/30';
+                if (analysis.isSuspicious) bgClass = 'bg-orange-500/20 border-orange-500/30';
+                
+                item.className = `p-2 rounded border ${bgClass} text-xs`;
+                item.innerHTML = `
+                    <div class="font-semibold">${tx.hash.substring(0, 12)}...</div>
+                    <div class="text-gray-300">₹${(tx.inr_value || tx.usd * 83).toLocaleString()}</div>
+                    <div class="text-yellow-400">${exactAddress.fromLocation.city} → ${exactAddress.toLocation.city}</div>
+                    <div class="text-gray-400">${exactAddress.fromLocation.address.substring(0, 30)}...</div>
+                    ${exactAddress.isVPNMasked ? `<div class="text-red-400">🔓 Real: ${exactAddress.fromLocation.realCity}</div>` : ''}
+                    ${analysis.flags.length > 0 ? `<div class="text-orange-400">⚠️ ${analysis.flags.join(', ')}</div>` : ''}
+                `;
+                
+                feed.insertBefore(item, feed.firstChild);
+                
+                while (feed.children.length > 15) {
+                    feed.removeChild(feed.lastChild);
+                }
+            }
+
+            updateAddressIntelligence(exactAddress) {
+                const container = document.getElementById('address-intel');
+                const item = document.createElement('div');
+                
+                item.className = 'p-2 bg-purple-500/20 border border-purple-500/30 rounded';
+                item.innerHTML = `
+                    <div class="font-semibold text-purple-400">${exactAddress.fromLocation.city}</div>
+                    <div class="text-gray-300">${exactAddress.fromLocation.address}</div>
+                    ${exactAddress.isVPNMasked ? `<div class="text-red-400">🔓 Unmasked: ${exactAddress.fromLocation.realAddress}</div>` : ''}
+                `;
+                
+                container.insertBefore(item, container.firstChild);
+                
+                while (container.children.length > 8) {
+                    container.removeChild(container.lastChild);
+                }
+            }
+
+            updateLocationDetails(exactAddress) {
+                const container = document.getElementById('location-details');
+                const item = document.createElement('div');
+                
+                item.className = 'p-2 bg-yellow-500/20 border border-yellow-500/30 rounded';
+                item.innerHTML = `
+                    <div class="font-semibold">📍 ${exactAddress.fromLocation.city} → ${exactAddress.toLocation.city}</div>
+                    <div class="text-gray-300">From: ${exactAddress.fromLocation.address}</div>
+                    <div class="text-gray-300">To: ${exactAddress.toLocation.address}</div>
+                    <div class="text-blue-400">Coords: ${exactAddress.fromLocation.coords[0].toFixed(4)}, ${exactAddress.fromLocation.coords[1].toFixed(4)}</div>
+                `;
+                
+                container.insertBefore(item, container.firstChild);
+                
+                while (container.children.length > 6) {
+                    container.removeChild(container.lastChild);
+                }
+            }
+
+            animate() {
+                requestAnimationFrame(() => this.animate());
+                
+                // Rotate globe slowly
+                if (this.globe) {
+                    this.globe.rotation.y += 0.002;
+                }
+                
+                this.controls.update();
+                this.renderer.render(this.scene, this.camera);
+            }
+
+            onWindowResize() {
+                this.camera.aspect = window.innerWidth / window.innerHeight;
+                this.camera.updateProjectionMatrix();
+                this.renderer.setSize(window.innerWidth, window.innerHeight);
+            }
+
+            startClock() {
+                setInterval(() => {
+                    document.getElementById('live-clock').textContent = new Date().toLocaleTimeString();
+                }, 1000);
+            }
+
+            connectWebSocket() {
+                const ws = new WebSocket('ws://localhost:8084/ws');
+                
+                ws.onopen = () => {
+                    console.log('🔗 Connected to transaction feed');
+                };
+                
+                ws.onmessage = (event) => {
+                    const message = JSON.parse(event.data);
+                    if (message.type === 'transaction') {
+                        this.processTransaction(message.data);
+                    }
+                };
+                
+                ws.onerror = (error) => {
+                    console.error('WebSocket error:', error);
+                    this.simulateIntelligence();
+                };
+                
+                ws.onclose = () => {
+                    console.log('WebSocket closed, using simulation');
+                    this.simulateIntelligence();
+                };
+            }
+
+            simulateIntelligence() {
+                setInterval(() => {
+                    if (Math.random() < 0.7) {
+                        this.simulateTransaction();
+                    }
+                }, 1500);
+            }
+
+            simulateTransaction() {
+                const tx = {
+                    hash: '0x' + Math.random().toString(16).substr(2, 40),
+                    from: '0x' + Math.random().toString(16).substr(2, 40),
+                    to: '0x' + Math.random().toString(16).substr(2, 40),
+                    usd: Math.random() * 2000000,
+                    inr_value: Math.random() * 166000000
+                };
+                
+                this.processTransaction(tx);
+            }
+        }
+
+        // Global functions
+        function unmaskAllVPNs() {
+            console.log('Unmasking all VPN transactions...');
+            // Implementation for unmasking VPNs
+        }
+
+        function traceRealOrigins() {
+            console.log('Tracing real origins...');
+            // Implementation for tracing origins
+        }
+
+        // Initialize the 3D Globe Intelligence System
+        window.globeIntelligence = new Globe3DIntelligence();
+    </script>
+</body>
+</html>

@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>Blockchain Heatmap</title>
+    <style>
+        body {
+            margin: 0;
+            background: #000;
+            color: #fff;
+            font-family: Arial;
+            overflow: hidden;
+        }
+        .container {
+            width: 100vw;
+            height: 100vh;
+            position: relative;
+        }
+        .world-map {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            opacity: 0.3;
+            z-index: 0;
+        }
+        .dot {
+            position: absolute;
+            border-radius: 50%;
+            animation: pulse 0.5s infinite;
+            z-index: 10;
+        }
+        .normal { background: #0088ff; }
+        .vpn { background: #ff4444; }
+        .whale { background: #ff00ff; }
+        .suspicious { background: #ff8800; }
+
+        @keyframes pulse {
+            0% { transform: scale(1); opacity: 1; }
+            50% { transform: scale(3); opacity: 0.3; }
+            100% { transform: scale(1); opacity: 1; }
+        }
+
+        .stats {
+            position: absolute;
+            top: 20px;
+            left: 20px;
+            background: rgba(0,0,0,0.8);
+            padding: 15px;
+            border-radius: 8px;
+            z-index: 20;
+        }
+
+        .bottom-panel {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            width: 100%;
+            background: rgba(0,0,0,0.85);
+            padding: 10px 20px;
+            display: flex;
+            justify-content: space-between;
+            z-index: 20;
+        }
+        .live-statistics, .live-intelligence {
+            width: 48%;
+        }
+        .live-statistics h4, .live-intelligence h4 {
+            margin: 0 0 5px;
+            color: #00ff88;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <svg class="world-map" viewBox="0 0 1000 500">
+            <rect width="1000" height="500" fill="#001122"/>
+            <path d="M100,100 L200,80 L250,120 L280,180 L200,200 L120,150 Z" fill="#003366" stroke="#006699"/>
+            <path d="M200,250 L280,240 L300,350 L250,380 L180,350 Z" fill="#003366" stroke="#006699"/>
+            <path d="M450,100 L520,90 L540,140 L480,160 L430,130 Z" fill="#003366" stroke="#006699"/>
+            <path d="M450,180 L550,170 L580,320 L480,350 L420,280 Z" fill="#003366" stroke="#006699"/>
+            <path d="M550,80 L750,100 L800,180 L650,200 L520,160 Z" fill="#003366" stroke="#006699"/>
+            <path d="M700,320 L800,310 L820,360 L750,370 L680,350 Z" fill="#003366" stroke="#006699"/>
+        </svg>
+
+        <div id="dots"></div>
+
+        <div class="stats">
+            <h3>BLOCKCHAIN HEATMAP</h3>
+            <div>VPN: <span id="vpn">0</span></div>
+            <div>Suspicious: <span id="sus">0</span></div>
+            <div>Whales: <span id="whale">0</span></div>
+            <div>Total: <span id="total">0</span></div>
+        </div>
+
+        <div class="bottom-panel">
+            <div class="live-statistics">
+                <h4>Live Statistics</h4>
+                <div>₹65.3Cr Total Volume (24h)</div>
+                <div>9 Transactions</div>
+            </div>
+            <div class="live-intelligence">
+                <h4>Live Transaction Intelligence</h4>
+                <div>Polygon 0x3f62... → ₹1,46,39,586 - Australia → Australia</div>
+                <div>Bitcoin 0x9174... → ₹10,34,915 - Singapore → Singapore</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let stats = { vpn: 0, sus: 0, whale: 0, total: 0 };
+        const locations = {
+            'New York': { x: 25, y: 35 },
+            'London': { x: 50, y: 30 },
+            'Tokyo': { x: 85, y: 38 },
+            'Singapore': { x: 75, y: 55 },
+            'Mumbai': { x: 72, y: 45 },
+            'Dubai': { x: 60, y: 40 },
+            'Moscow': { x: 65, y: 25 },
+            'Beijing': { x: 80, y: 35 },
+            'Sydney': { x: 88, y: 75 },
+            'São Paulo': { x: 30, y: 70 }
+        };
+
+        function addDot() {
+            const cityNames = Object.keys(locations);
+            const city = cityNames[Math.floor(Math.random() * cityNames.length)];
+            const loc = locations[city];
+
+            const dot = document.createElement('div');
+            dot.className = 'dot';
+
+            const value = Math.random() * 2000000;
+            const isVPN = Math.random() < 0.2;
+
+            let type = 'normal';
+            let size = 8;
+
+            if (isVPN) {
+                type = 'vpn';
+                size = 12;
+                stats.vpn++;
+            } else if (value > 1000000) {
+                type = 'whale';
+                size = 16;
+                stats.whale++;
+            } else if (value > 500000) {
+                type = 'suspicious';
+                size = 10;
+                stats.sus++;
+            }
+
+            dot.classList.add(type);
+            dot.style.width = size + 'px';
+            dot.style.height = size + 'px';
+            dot.style.left = loc.x + '%';
+            dot.style.top = loc.y + '%';
+
+            document.getElementById('dots').appendChild(dot);
+
+            stats.total++;
+            updateStats();
+
+            setTimeout(() => {
+                dot.remove();
+            }, 1000);
+        }
+
+        function updateStats() {
+            document.getElementById('vpn').textContent = stats.vpn;
+            document.getElementById('sus').textContent = stats.sus;
+            document.getElementById('whale').textContent = stats.whale;
+            document.getElementById('total').textContent = stats.total;
+        }
+
+        setInterval(addDot, 100);
+    </script>
+</body>
+</html>

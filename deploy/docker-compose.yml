@@ -1,0 +1,121 @@
+# Podman Compose Configuration
+version: '3.8'
+
+services:
+  postgres:
+    image: postgres:15
+    environment:
+      POSTGRES_DB: blockchain_intel
+      POSTGRES_USER: intel_user
+      POSTGRES_PASSWORD: intel_pass
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U intel_user -d blockchain_intel"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  nats:
+    image: nats:2.10
+    ports:
+      - "4222:4222"
+      - "8222:8222"
+    command: ["--jetstream", "--store_dir=/data"]
+    volumes:
+      - nats_data:/data
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+    volumes:
+      - redis_data:/data
+
+  blockchain-intel:
+    build: .
+    ports:
+      - "8080:8080"
+    environment:
+      - DATABASE_URL=postgres://intel_user:intel_pass@postgres:5432/blockchain_intel?sslmode=disable
+      - NATS_URL=nats://nats:4222
+      - REDIS_URL=redis://redis:6379
+      - ETHERSCAN_API_KEY=${ETHERSCAN_API_KEY}
+      - ETH_NODE_WS=ws://geth:8546
+    depends_on:
+      postgres:
+        condition: service_healthy
+      nats:
+        condition: service_started
+      redis:
+        condition: service_started
+    volumes:
+      - ./data:/app/data
+    restart: unless-stopped
+
+  # Optional: Local Ethereum node
+  geth:
+    image: ethereum/client-go:latest
+    ports:
+      - "8545:8545"
+      - "8546:8546"
+      - "30303:30303"
+    command: [
+      "--http",
+      "--http.addr=0.0.0.0",
+      "--http.port=8545",
+      "--http.corsdomain=*",
+      "--ws",
+      "--ws.addr=0.0.0.0",
+      "--ws.port=8546",
+      "--ws.origins=*",
+      "--syncmode=light",
+      "--cache=512"
+    ]
+    volumes:
+      - geth_data:/root/.ethereum
+
+  # Optional: Neo4j for advanced graph queries
+  neo4j:
+    image: neo4j:5
+    ports:
+      - "7474:7474"
+      - "7687:7687"
+    environment:
+      - NEO4J_AUTH=neo4j/blockchain123
+      - NEO4J_PLUGINS=["graph-data-science"]
+    volumes:
+      - neo4j_data:/data
+      - neo4j_logs:/logs
+
+  # Monitoring
+  prometheus:
+    image: prom/prometheus:latest
+    ports:
+      - "9090:9090"
+    volumes:
+      - ./monitoring/prometheus.yml:/etc/prometheus/prometheus.yml
+      - prometheus_data:/prometheus
+
+  grafana:
+    image: grafana/grafana:latest
+    ports:
+      - "3000:3000"
+    environment:
+      - GF_SECURITY_ADMIN_PASSWORD=admin123
+    volumes:
+      - grafana_data:/var/lib/grafana
+      - ./monitoring/grafana:/etc/grafana/provisioning
+
+volumes:
+  postgres_data:
+  nats_data:
+  redis_data:
+  geth_data:
+  neo4j_data:
+  neo4j_logs:
+  prometheus_data:
+  grafana_data:
